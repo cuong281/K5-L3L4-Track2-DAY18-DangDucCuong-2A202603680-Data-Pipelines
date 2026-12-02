@@ -126,9 +126,25 @@ def write_order_and_outbox_atomic(
     inserting the outbox record so the transaction rolls back BOTH writes.
     Return True on commit.
     """
-    # TODO 2: Replace placeholder with atomic transaction implementation.
-    _ = (db, order, event_id, event_type, fail_after_order)
-    return False
+    # Một transaction duy nhất: hoặc cả order lẫn outbox cùng COMMIT, hoặc cùng ROLLBACK.
+    # db.transaction() tự ROLLBACK khi có exception; các lệnh insert bên trong dùng lại
+    # transaction đang mở (không tự commit riêng).
+    with db.transaction():
+        db.insert_shipment(order)
+        if fail_after_order:
+            # Tiêm lỗi đúng giữa hai lần ghi — điểm mà dual write sẽ để lại order "mồ côi".
+            raise RuntimeError("Simulated mid-tx failure between order and outbox writes")
+        outbox_event: Dict[str, Any] = {
+            "id": event_id,
+            "aggregatetype": "Shipment",
+            "aggregateid": order["shipment_id"],
+            "type": event_type,
+            "payload": order,
+        }
+        if "updated_at_ms" in order:
+            outbox_event["created_at_ms"] = order["updated_at_ms"]
+        db.insert_outbox_event(outbox_event)
+    return True
 
 
 def route_outbox_event(
@@ -144,9 +160,16 @@ def route_outbox_event(
         - Kafka message value: parsed JSON dict from outbox_record["payload"]
         - Headers: {"event_id": outbox_record["id"], "event_type": outbox_record["type"]}
     """
-    # TODO 3: Replace placeholder with broker.produce(...) call using Outbox Event Router rules.
-    _ = (outbox_record, topic_prefix)
-    return broker.produce("placeholder.topic", key="placeholder", value=None)
+    topic = f"{topic_prefix}.outbox.event.{outbox_record['aggregatetype']}"
+    # Key = aggregateid: mọi sự kiện của cùng một vận đơn vào cùng partition -> giữ thứ tự.
+    key = str(outbox_record["aggregateid"])
+    payload = outbox_record["payload"]
+    value = json.loads(payload) if isinstance(payload, (str, bytes)) else payload
+    headers = {
+        "event_id": str(outbox_record["id"]),
+        "event_type": str(outbox_record["type"]),
+    }
+    return broker.produce(topic=topic, key=key, value=value, headers=headers)
 
 
 # =============================================================================
