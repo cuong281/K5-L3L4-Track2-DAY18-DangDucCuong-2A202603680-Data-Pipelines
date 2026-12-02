@@ -6,7 +6,7 @@
 - MSSV: 2A202603680
 - Lớp: L3A-Track 2
 - Repo bài nộp: https://github.com/cuong281/K5-L3L4-Track2-DAY18-DangDucCuong-2A202603680-Data-Pipelines
-- Commit được nộp: `<điền hash commit cuối>`
+- Commit được nộp: `a833fa8`
 - Python, hệ điều hành và phiên bản dependency thực tế: Python 3.11.9, Windows 11, pytest 8.4.2 (đúng bản ghim trong `lab/config/requirements.txt`), chạy trong `.venv`. Không dùng thêm thư viện ngoài; engine chỉ dùng `sqlite3` và thư viện chuẩn.
 
 ## 2. Tóm tắt cách làm
